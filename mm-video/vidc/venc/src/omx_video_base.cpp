@@ -260,6 +260,10 @@ omx_video::omx_video():
                         m_event_port_settings_sent(false)
 {
   DEBUG_PRINT_HIGH("\n omx_video(): Inside Constructor()");
+  m_pipe_in = -1;
+  m_pipe_out = -1;
+  msg_thread_created = false;
+  async_thread_created = false;
   memset(&m_cmp,0,sizeof(m_cmp));
   memset(&m_pCallbacks,0,sizeof(m_pCallbacks));
   secure_color_format = (int) OMX_COLOR_FormatYUV420SemiPlanar;
@@ -304,12 +308,20 @@ omx_video::~omx_video()
 {
   DEBUG_PRINT_HIGH("In OMX Venc Destructor() for instance = %d",
      m_venc_num_instances);
-  if(m_pipe_in) close(m_pipe_in);
-  if(m_pipe_out) close(m_pipe_out);
-  DEBUG_PRINT_HIGH("omx_video: Waiting on Msg Thread exit\n");
-  pthread_join(msg_thread_id,NULL);
-  DEBUG_PRINT_HIGH("omx_video: Waiting on Async Thread exit\n");
-  pthread_join(async_thread_id,NULL);
+  if(m_pipe_in >= 0) close(m_pipe_in);
+  if(m_pipe_out >= 0) close(m_pipe_out);
+  m_pipe_in = -1;
+  m_pipe_out = -1;
+  if(msg_thread_created) {
+    DEBUG_PRINT_HIGH("omx_video: Waiting on Msg Thread exit\n");
+    pthread_join(msg_thread_id,NULL);
+    msg_thread_created = false;
+  }
+  if(async_thread_created) {
+    DEBUG_PRINT_HIGH("omx_video: Waiting on Async Thread exit\n");
+    pthread_join(async_thread_id,NULL);
+    async_thread_created = false;
+  }
   pthread_mutex_destroy(&m_lock);
   sem_destroy(&m_cmd_lock);
 

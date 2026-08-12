@@ -59,7 +59,7 @@ void *get_omx_component_factory_fn(void)
 
 //constructor
 
-omx_venc::omx_venc()
+omx_venc::omx_venc() : handle(NULL)
 {
 #ifdef _ANDROID_ICS_
   meta_mode_enable = false;
@@ -75,7 +75,33 @@ omx_venc::omx_venc()
 
 omx_venc::~omx_venc()
 {
-  //nothing to do
+  release_device();
+}
+
+void omx_venc::release_device()
+{
+  if(handle == NULL)
+  {
+    return;
+  }
+
+  /*
+   * VEN_IOCTL_CMD_STOP_READ_MSG wakes async_venc_message_thread.  The
+   * thread dereferences handle on every iteration, so it must be joined
+   * before the handle is deleted.
+   */
+  DEBUG_PRINT_HIGH("Calling venc_close()\n");
+  handle->venc_close();
+  if(async_thread_created)
+  {
+    DEBUG_PRINT_HIGH("Waiting on Async Thread exit\n");
+    pthread_join(async_thread_id, NULL);
+    async_thread_created = false;
+  }
+
+  DEBUG_PRINT_HIGH("Deleting HANDLE[%p]\n", handle);
+  delete handle;
+  handle = NULL;
 }
 
 /* ======================================================================
@@ -159,6 +185,7 @@ OMX_ERRORTYPE omx_venc::component_init(OMX_STRING role)
   if(handle->venc_open(codec_type) != true)
   {
     DEBUG_PRINT_ERROR("\nERROR: venc_open failed");
+    release_device();
     return OMX_ErrorInsufficientResources;
   }
 
@@ -428,34 +455,34 @@ OMX_ERRORTYPE omx_venc::component_init(OMX_STRING role)
     }
     else
     {
-      if(fds[0] == 0 || fds[1] == 0)
-      {
-        if(pipe(fds))
-        {
-          DEBUG_PRINT_ERROR("ERROR: pipe creation failed\n");
-          eRet = OMX_ErrorInsufficientResources;
-        }
-      }
-      if(eRet == OMX_ErrorNone)
-      {
-        m_pipe_in = fds[0];
-        m_pipe_out = fds[1];
-      }
-    }
-    r = pthread_create(&msg_thread_id,0,message_thread,this);
+      m_pipe_in = fds[0];
+      m_pipe_out = fds[1];
+      r = pthread_create(&msg_thread_id,0,message_thread,this);
 
-    if(r < 0)
-    {
-      eRet = OMX_ErrorInsufficientResources;
-    }
-    else
-    {
-      r = pthread_create(&async_thread_id,0,async_venc_message_thread,this);
-      if(r < 0)
+      if(r != 0)
       {
+        DEBUG_PRINT_ERROR("ERROR: message thread creation failed: %d\n", r);
         eRet = OMX_ErrorInsufficientResources;
       }
+      else
+      {
+        msg_thread_created = true;
+        r = pthread_create(&async_thread_id,0,async_venc_message_thread,this);
+        if(r != 0)
+        {
+          DEBUG_PRINT_ERROR("ERROR: async thread creation failed: %d\n", r);
+          eRet = OMX_ErrorInsufficientResources;
+        }
+        else
+        {
+          async_thread_created = true;
+        }
+      }
     }
+  }
+  if(eRet != OMX_ErrorNone)
+  {
+    release_device();
   }
   DEBUG_PRINT_HIGH("\n Component_init return value = 0x%x", eRet);
   return eRet;
@@ -1677,10 +1704,7 @@ OMX_ERRORTYPE  omx_venc::component_deinit(OMX_IN OMX_HANDLETYPE hComp)
   DEBUG_PRINT_HIGH("Calling m_heap_ptr.clear()\n");
   m_heap_ptr.clear();
 #endif // _ANDROID_
-  DEBUG_PRINT_HIGH("Calling venc_close()\n");
-  handle->venc_close();
-  DEBUG_PRINT_HIGH("Deleting HANDLE[%p]\n", handle);
-  delete (handle);
+  release_device();
   DEBUG_PRINT_HIGH("OMX_Venc:Component Deinit\n");
   return OMX_ErrorNone;
 }
@@ -1959,4 +1983,3 @@ bool omx_venc::dev_get_uncache_flag()
 {
   return handle->venc_get_uncache_flag();
 }
-

@@ -60,6 +60,7 @@ public:
   class venc_dev *handle;
 
 private:
+  void release_device();
   OMX_U32 dev_stop(void);
   OMX_U32 dev_pause(void);
   OMX_U32 dev_start(void);

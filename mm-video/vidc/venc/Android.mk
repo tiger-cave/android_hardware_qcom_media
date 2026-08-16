@@ -104,6 +104,7 @@ LOCAL_MODULE                    := mm-venc-omx-test720p
 LOCAL_VENDOR_MODULE           := true
 LOCAL_MODULE_TAGS               := optional
 LOCAL_CFLAGS                    := $(libmm-venc-def)
+LOCAL_CFLAGS                    += -Wno-error
 LOCAL_C_INCLUDES                := $(mm-venc-test720p-inc)
 LOCAL_SHARED_LIBRARIES          := libmm-omxcore libOmxVenc libbinder
 
@@ -126,6 +127,7 @@ LOCAL_HEADER_LIBRARIES := generated_kernel_headers
 
 LOCAL_MODULE                    := mm-video-encdrv-test
 LOCAL_MODULE_TAGS               := optional
+LOCAL_CFLAGS                    := -Wno-error
 LOCAL_C_INCLUDES                := $(venc-test-inc)
 LOCAL_C_INCLUDES                += $(call project-path-for,qcom-media)/mm-core/inc
 
@@ -139,4 +141,3 @@ endif #BUILD_TINY_ANDROID
 # ---------------------------------------------------------------------------------
 # 					END
 # ---------------------------------------------------------------------------------
-

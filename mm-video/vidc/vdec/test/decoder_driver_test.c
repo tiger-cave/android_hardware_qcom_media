@@ -26,6 +26,7 @@ OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF
 ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 --------------------------------------------------------------------------*/
 #include "decoder_driver_test.h"
+#include <unistd.h>
 
 #define DEBUG_PRINT printf
 /************************************************************************/
